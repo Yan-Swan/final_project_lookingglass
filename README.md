@@ -90,6 +90,8 @@ Outputs per run: `canvas.png` (print this), `view2.png` (what the view shows), `
 
 `--view mirror:radius=0.18,height=0.22,elevation=40,cam_distance=1.0,fov=35` changes the mirror / camera geometry (fractions of the image size; angles in degrees).
 
+Other sampling parameters (`SamplingConfig`, also available as flags): `--levels` (pyramid levels, 5), `--alpha` (0 = plain average, 1 = fully value-weighted blending, 0.5), `--time-travel` (re-noising steps, default off), `--save-intermediate` (dumps every view at every step).
+
 ## 5. Ablation switches
 
 | flag | switches off | question answered |
@@ -98,6 +100,25 @@ Outputs per run: `canvas.png` (print this), `view2.png` (what the view shows), `
 | `--no-lpw` | LOD-aware warping → bilinear sampling | does LOD matter for strongly stretched views? |
 | `--no-correction` | VAE round-trip residual correction | does the VAE round trip shift colours? |
 | `--steps 12` | fewer denoising steps | speed / quality trade-off |
+
+`scripts/ablation.py` runs the following groups with identical prompts, seed and view (mirror by default):
+
+| run | change |
+|---|---|
+| `A_baseline` | full method |
+| `B_steps12` | 28 → 12 denoising steps |
+| `C_no_pyramid` | `--no-pyramid` |
+| `E_no_correction` | `--no-correction` |
+| `F_no_lpw` | `--no-lpw` |
+| `D_garden_bunny`, `D_cat_puppy`, `D_earth_turtle` | three extra prompt pairs with the full method (applicability) |
+
+```bash
+python scripts/ablation.py --out results/ablation            # all 8 runs
+python scripts/ablation.py --runs A_baseline C_no_pyramid    # subset
+python scripts/ablation.py --view 135rot                      # another view
+```
+
+Each run writes `canvas.png`, `view2.png`, `meta.json` (arguments + timing); the script then writes `summary.json` with all runs.
 
 ## 6. Status
 
@@ -113,7 +134,18 @@ Outputs per run: `canvas.png` (print this), `view2.png` (what the view shows), `
 
 Differences from the paper / reference code: `time_travel` re-noising is implemented in a simplified form (default off); the mirror view is a pinhole-camera view of a cylinder (the paper also supports conic mirrors and lenses, not included); the inverse mirror grid is built by splatting + nearest-neighbour fill instead of the paper's gradient-based inverse warping.
 
+### Verification done so far (CPU, mock model)
+
+| check | result |
+|---|---|
+| `pytest -q` (`tests/test_core.py`, 13 functions / 19 cases) | all pass: pyramid reconstruction, value-weighted blending, view round-trips, jigsaw, partial coverage of arbitrary rotations, LOD sampling, mirror geometry and scene render |
+| `scripts/smoke_test_cpu.py` (full sampling loop, mock model) | all pass; view-consistency error: `flip_h` / `rot90` 0.000, `135rot` 0.073, `jigsaw4` 0.044, `mirror` 0.143 (mirror region mean brightness 0.368 vs 0.056 outside) |
+
+Not yet exercised: `scripts/generate.py` and `scripts/ablation.py` have not been executed at all (not even on CPU) — the algorithm was validated through `smoke_test_cpu.py`, which bypasses the command line. If they fail on a first GPU run, suspect argument parsing / file output before suspecting the algorithm.
+
 ## 7. References
+
+The paper has no official public code. The only public implementation found is the third-party [Cedric-Perauer/LatentGenerativeAnamorpheses](https://github.com/Cedric-Perauer/LatentGenerativeAnamorpheses) (SD 3.5 + a fork of `diffusers`, 2D views only, no mirror). Its sampling loop and blending code were read as a reference; this repository is an independent implementation on top of unmodified `diffusers`.
 
 - Chang, Sancho, Tang, Gross, Azevedo. *LookingGlass: Generative Anamorphoses via Laplacian Pyramid Warping.* CVPR 2025. arXiv:2504.08902.
 - Geng, Park, Owens. *Visual Anagrams: Generating Multi-View Optical Illusions with Diffusion Models.* CVPR 2024.
