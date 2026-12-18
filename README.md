@@ -8,6 +8,41 @@ Input: two text prompts + a view (a mirror, a rotation, a flip ...). Output: **o
 
 ---
 
+## 0. Work completed so far
+
+The project has three parts: **step 1** reproduction, **step 2** ablation / comparison, **step 3** creative extension. Steps 1 and 2 are fully coded and CPU-verified; their GPU runs are pending. Step 3 has not been started.
+
+### Step 1 — Reproduction of LookingGlass
+
+| # | Work done | Files in this repository |
+|---|---|---|
+| 1.1 | Survey: the paper has no official code; the only public implementation (third-party, 2D views only, no mirror) was read as a reference. Independent implementation on unmodified `diffusers`. | see [References](#7-references) |
+| 1.2 | Gaussian / Laplacian pyramid construction and reconstruction; multi-view value-weighted blending | `lookingglass/pyramid.py` |
+| 1.3 | Level-of-detail-aware pyramid sampling (`lod = log2 ‖J‖`) used for every warp | `lookingglass/warps.py` (`lpw_sample`, `compute_lod`) |
+| 1.4 | Views: `identity`, `flip_h`, `flip_v`, `rot90`, `180rot`, `270rot`, `135rot` (any angle), `jigsaw3`; `get_view` helper (`parse_view` for CLI strings lives in `scripts/generate.py`) | `lookingglass/warps.py` |
+| 1.5 | Cylindrical mirror: ray tracing (camera → cylinder → reflection → paper), inverse grid by splatting + nearest-neighbour fill, software scene preview | `lookingglass/mirror.py` |
+| 1.6 | Multi-view sampling loop: per-step velocity prediction → one-step clean estimate → VAE round-trip correction → warp to canvas → pyramid blending → warp back → Euler step; masks for partially covered views; `SamplingConfig`, `GenerationResult` | `lookingglass/pipeline.py` (`generate`, `run_step`) |
+| 1.7 | SD 3.5 backend (text encoders, DiT, VAE, CFG, sigma schedule) without editing `diffusers` source | `lookingglass/pipeline.py` (`SD3Backend`, `sd3_sigmas`) |
+| 1.8 | Deterministic mock model for CPU tests | `lookingglass/mock.py` |
+| 1.9 | Unit tests (13 functions / 19 cases) for pyramid, blending, view round-trips, LOD sampling and mirror geometry | `tests/test_core.py`, `pytest.ini` |
+| 1.10 | End-to-end smoke test of the full loop on CPU with the mock model | `scripts/smoke_test_cpu.py` |
+| 1.11 | Real inference CLI (prompts, view and mirror geometry, steps, guidance, seed, cpu-offload, intermediate dumps) | `scripts/generate.py` |
+| 1.12 | Colab notebook and its generator | `notebooks/LookingGlass_Colab.ipynb`, `scripts/make_notebook.py` |
+| 1.13 | Packaging: dependencies, gitignore, MIT licence, output folder placeholder | `requirements.txt`, `requirements-dev.txt`, `.gitignore`, `LICENSE`, `results/README.md` |
+
+### Step 2 — Ablation and comparison
+
+| # | Work done | Files in this repository |
+|---|---|---|
+| 2.1 | Three ablation switches in the sampling configuration: `use_pyramid_blending`, `use_lpw`, `use_correction` | `lookingglass/pipeline.py` (`SamplingConfig`) |
+| 2.2 | Matching CLI flags `--no-pyramid`, `--no-lpw`, `--no-correction`, `--steps` | `scripts/generate.py` |
+| 2.3 | Batch ablation script: 8 runs with identical prompts / seed / view (A baseline, B steps 12, C no pyramid, E no correction, F no LOD, D × 3 extra prompt pairs); per-run `canvas.png`, `view2.png`, `meta.json` plus a global `summary.json`; `--runs` subset and `--view` options | `scripts/ablation.py` |
+| 2.4 | Ablation cell in the Colab notebook (runs C, E, F) | `notebooks/LookingGlass_Colab.ipynb` |
+
+Both steps share the same remaining task: execute `scripts/generate.py` and `scripts/ablation.py` on a GPU (≥ 24 GB VRAM in bf16, or `--cpu-offload` on smaller GPUs) to obtain the real images.
+
+---
+
 ## 1. How it works
 
 The base model is a pre-trained latent rectified-flow model (SD 3.5 Medium: text encoders → DiT → VAE). Every denoising step `sigma_i → sigma_{i+1}` does:
