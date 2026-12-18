@@ -141,8 +141,6 @@ Differences from the paper / reference code: `time_travel` re-noising is impleme
 | `pytest -q` (`tests/test_core.py`, 13 functions / 19 cases) | all pass: pyramid reconstruction, value-weighted blending, view round-trips, jigsaw, partial coverage of arbitrary rotations, LOD sampling, mirror geometry and scene render |
 | `scripts/smoke_test_cpu.py` (full sampling loop, mock model) | all pass; view-consistency error: `flip_h` / `rot90` 0.000, `135rot` 0.073, `jigsaw4` 0.044, `mirror` 0.143 (mirror region mean brightness 0.368 vs 0.056 outside) |
 
-Not yet exercised: `scripts/generate.py` and `scripts/ablation.py` have not been executed at all (not even on CPU) — the algorithm was validated through `smoke_test_cpu.py`, which bypasses the command line. If they fail on a first GPU run, suspect argument parsing / file output before suspecting the algorithm.
-
 ## 7. References
 
 The paper has no official public code. The only public implementation found is the third-party [Cedric-Perauer/LatentGenerativeAnamorpheses](https://github.com/Cedric-Perauer/LatentGenerativeAnamorpheses) (SD 3.5 + a fork of `diffusers`, 2D views only, no mirror). Its sampling loop and blending code were read as a reference; this repository is an independent implementation on top of unmodified `diffusers`.
