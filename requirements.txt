@@ -1,0 +1,10 @@
+torch>=2.2
+diffusers>=0.31
+transformers>=4.44
+accelerate>=0.33
+safetensors
+numpy
+scipy
+pillow
+sentencepiece
+protobuf
